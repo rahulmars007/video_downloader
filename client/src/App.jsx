@@ -37,8 +37,12 @@ function App() {
     // If it's YouTube, we MUST use our backend proxy because direct links allow expire or have IP limits.
     // We pass the ORIGINAL url (from the input state) + the itag to select quality.
 
-    if (result && result.type === 'youtube') {
-      const proxyUrl = `/api/download?url=${encodeURIComponent(url)}&title=${encodeURIComponent(title)}&itag=${itag}`;
+    if (result && (result.type === 'youtube' || result.type === 'youtube-playlist')) {
+      const targetUrl = result.type === 'youtube-playlist' ? videoUrl : url;
+      let proxyUrl = `/api/download?url=${encodeURIComponent(targetUrl)}&title=${encodeURIComponent(title)}`;
+      if (itag) {
+        proxyUrl += `&itag=${itag}`;
+      }
       window.open(proxyUrl, '_blank');
       return;
     }
@@ -114,6 +118,41 @@ function App() {
               <h2 className="video-title">{result.title}</h2>
 
               <div className="download-options">
+                {result.type === 'youtube-playlist' && result.videos && (
+                  <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ color: 'var(--text-dim)' }}>{result.videoCount} Videos Found</span>
+                      <button
+                        className="download-btn primary"
+                        style={{ width: 'auto', padding: '0.5rem 1rem' }}
+                        onClick={() => {
+                          result.videos.forEach((v, index) => {
+                            setTimeout(() => handleDownload(v.url, v.title), index * 1000);
+                          });
+                        }}
+                      >
+                        <Download size={18} /> Download All
+                      </button>
+                    </div>
+                    <div style={{ maxHeight: '300px', overflowY: 'auto', background: 'rgba(0,0,0,0.2)', borderRadius: '0.5rem', padding: '0.5rem' }}>
+                      {result.videos.map((v, i) => (
+                        <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.5rem', borderBottom: i < result.videos.length - 1 ? '1px solid rgba(255,255,255,0.1)' : 'none' }}>
+                          <span style={{ fontSize: '0.9rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '70%' }}>
+                            {i + 1}. {v.title}
+                          </span>
+                          <button
+                            className="download-btn"
+                            style={{ width: 'auto', padding: '0.25rem 0.5rem', fontSize: '0.8rem', minHeight: 'unset' }}
+                            onClick={() => handleDownload(v.url, v.title)}
+                          >
+                            Download
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {result.type === 'youtube' && result.videos && (
                   <>
                     {/* Deduplicate based on quality and mimetype */}

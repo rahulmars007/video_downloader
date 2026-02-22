@@ -13,13 +13,33 @@ export const analyzeYouTube = async (url) => {
             noWarnings: true,
             noCallHome: true,
             preferFreeFormats: true,
+            flatPlaylist: true, // Needed for quick playlist analysis
         });
+
+        // Check if it's a playlist
+        if (output._type === 'playlist') {
+            const videos = output.entries.map(entry => ({
+                id: entry.id,
+                title: entry.title,
+                url: entry.url || `https://www.youtube.com/watch?v=${entry.id}`,
+            }));
+
+            return {
+                type: 'youtube-playlist',
+                title: output.title,
+                thumbnail: output.thumbnails ? output.thumbnails[output.thumbnails.length - 1].url : '',
+                videos: videos,
+                videoCount: videos.length
+            };
+        }
+
+        // --- Single Video Logic ---
 
         // Use the highest quality thumbnail
         const thumbnail = output.thumbnails ? output.thumbnails[output.thumbnails.length - 1].url : '';
 
         // Map formats
-        const formats = output.formats.map(f => ({
+        const formats = output.formats ? output.formats.map(f => ({
             url: f.url,
             quality: f.format_note || f.resolution || 'Unknown',
             hasAudio: f.acodec !== 'none',
@@ -28,18 +48,9 @@ export const analyzeYouTube = async (url) => {
             mimeType: f.ext === 'mp4' ? 'video/mp4' : `video/${f.ext}`,
             itag: f.format_id,
             height: f.height
-        }));
+        })) : [];
 
         // Filter valid formats (e.g. must have video)
-        // We prioritize formats that have both A/V for direct playback, 
-        // but since we proxy downloads using yt-dlp, we can accept all and let yt-dlp merge them during download.
-        // For the frontend 'videos' list, we usually want to show resolutions.
-
-        // Group by height to show distinct 1080p, 720p, etc. options
-        // yt-dlp is great at merging, so we can just offer "Quality Levels" and let our download handler pick the best.
-        // However, the existing frontend likely expects a list of selectable "files".
-
-        // Let's filter for formats that are reasonable.
         const videoFormats = formats.filter(f => f.hasVideo);
 
         // Sort by height desc
